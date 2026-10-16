@@ -1,0 +1,22 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql://arxiv:arxiv@localhost:5432/arxiv"
+
+    categories: list[str] = ["cs.IR", "cs.CL"]
+    request_delay_s: float = 3.0
+
+    data_dir: Path = Path("data")
+    max_attempts: int = 3
+    chunk_words: int = 190
+    chunk_overlap_words: int = 40
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+    embed_batch_size: int = 32
+
+
+settings = Settings()
