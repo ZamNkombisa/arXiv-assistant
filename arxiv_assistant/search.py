@@ -2,9 +2,13 @@ import argparse
 
 from .db import connect
 from .embed import embed_query
+from .rerank import rerank
+import re
+
+RRF_K = 60
 
 DENSE_SQL = """
-SELECT c.arxiv_id, c.section, c.page, c.text, p.title,
+SELECT c.id, c.arxiv_id, c.section, c.page, c.text, p.title,
        1 - (c.embedding <=> %s) AS score
 FROM chunks c JOIN papers p USING (arxiv_id)
 ORDER BY c.embedding <=> %s
@@ -12,7 +16,7 @@ LIMIT %s
 """
 
 KEYWORD_SQL = """
-SELECT c.arxiv_id, c.section, c.page, c.text, p.title,
+SELECT c.id, c.arxiv_id, c.section, c.page, c.text, p.title,
        ts_rank(c.tsv, q) AS score
 FROM chunks c JOIN papers p USING (arxiv_id),
      websearch_to_tsquery('english', %s) q
@@ -28,23 +32,66 @@ def dense_search(conn, query: str, limit: int) -> list[dict]:
 
 
 def keyword_search(conn, query: str, limit: int) -> list[dict]:
-    return conn.execute(KEYWORD_SQL, (query, limit)).fetchall()
+    terms = [t for t in re.findall(r"\w[\w-]*", query) if t.lower() != "or"]
+    if not terms:
+        return []
+    or_query = " or ".join(terms)
+    return conn.execute(KEYWORD_SQL, (or_query, limit)).fetchall()
+
+
+def rrf_fuse(rankings: dict[str, list[dict]], k: int = RRF_K) -> list[dict]:
+    """Merge ranked lists by position. Each list adds 1 / (k + rank) to a chunk's score."""
+    scores: dict[int, float] = {}
+    rows: dict[int, dict] = {}
+    ranks: dict[int, dict[str, int]] = {}
+
+    for name, ranking in rankings.items():
+        for rank, row in enumerate(ranking, start=1):
+            chunk_id = row["id"]
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (k + rank)
+            rows.setdefault(chunk_id, row)
+            ranks.setdefault(chunk_id, {})[name] = rank
+
+    fused = []
+    for chunk_id in sorted(scores, key=scores.get, reverse=True):
+        fused.append({**rows[chunk_id], "score": scores[chunk_id], "ranks": ranks[chunk_id]})
+    return fused
+
+
+def hybrid_search(conn, query: str, limit: int, candidates: int = 20) -> list[dict]:
+    dense = dense_search(conn, query, candidates)
+    keyword = keyword_search(conn, query, candidates)
+    return rrf_fuse({"dense": dense, "keyword": keyword})[:limit]
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("query")
-    parser.add_argument("--mode", choices=["dense", "keyword"], default="dense")
+    parser.add_argument("--mode", choices=["dense", "keyword", "hybrid"], default="hybrid")
     parser.add_argument("--limit", type=int, default=5)
+    parser.add_argument("--rerank", action="store_true", help="hybrid search, then cross-encoder rerank")
     args = parser.parse_args()
 
+    searches = {"dense": dense_search, "keyword": keyword_search, "hybrid": hybrid_search}
     with connect() as conn:
-        search = dense_search if args.mode == "dense" else keyword_search
-        results = search(conn, args.query, args.limit)
+        if args.rerank:
+            candidates = hybrid_search(conn, args.query, limit=20)
+            for position, c in enumerate(candidates, start=1):
+                c["fused_rank"] = position
+            results = rerank(args.query, candidates, args.limit)
+            for r in results:
+                r["score"] = r["rerank_score"]
+        else:
+            results = searches[args.mode](conn, args.query, args.limit)
 
     if not results:
         print("no results")
-    for rank, r in enumerate(results, start=1):
-        print(f"\n{rank}. [{r['score']:.3f}] {r['title']}")
+    for position, r in enumerate(results, start=1):
+        print(f"\n{position}. [{r['score']:.4f}] {r['title']}")
         print(f"   {r['arxiv_id']} | {r['section']} | page {r['page']}")
-        print(f"   {r['text'][:220]}...")
+        if "fused_rank" in r:
+            print(f"   was #{r['fused_rank']} before reranking")
+        if "ranks" in r:
+            found_by = ", ".join(f"{name} #{rank}" for name, rank in r["ranks"].items())
+            print(f"   found by: {found_by}")
+        print(f"   {r['text'][:200]}...")

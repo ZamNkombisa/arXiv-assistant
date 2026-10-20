@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     chunk_overlap_words: int = 40
     embed_model: str = "BAAI/bge-small-en-v1.5"
     embed_batch_size: int = 32
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 settings = Settings()
