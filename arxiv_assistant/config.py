@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
     grader_model: str = "openai/gpt-oss-20b"
+    judge_model: str = "openai/gpt-oss-120b"
     max_retries: int = 2
 
 

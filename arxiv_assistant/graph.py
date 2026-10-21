@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from .config import settings
 from .llm import get_llm
 from .retriever import ArxivRetriever
+from .verify import ClaimResult, verify_answer
 
 
 class State(TypedDict, total=False):
@@ -18,6 +19,7 @@ class State(TypedDict, total=False):
     better_query: str
     retries: int
     answer: str
+    verification: list[ClaimResult]
 
 
 class Grade(BaseModel):
@@ -79,15 +81,22 @@ def retrieve(state: State) -> dict:
 
 def grade_documents(state: State) -> dict:
     grader = get_llm(settings.grader_model).with_structured_output(Grade, method="json_schema")
-    result = grader.invoke(
-        GRADER_PROMPT.format(
-            question=state["question"],
-            query=state["query"],
-            sources=format_sources(state["documents"]),
-        )
+    prompt = GRADER_PROMPT.format(
+        question=state["question"],
+        query=state["query"],
+        sources=format_sources(state["documents"]),
     )
-    print(f"[grade] relevant={result.relevant}")
-    return {"relevant": result.relevant, "better_query": result.better_query}
+
+    for attempt in (1, 2):
+        try:
+            result = grader.invoke(prompt)
+            print(f"[grade] relevant={result.relevant}")
+            return {"relevant": result.relevant, "better_query": result.better_query}
+        except Exception as e:
+            print(f"[grade] failed (attempt {attempt}): {type(e).__name__}")
+
+    print("[grade] giving up, answering with what was retrieved")
+    return {"relevant": True, "better_query": state["query"]}
 
 
 def rewrite(state: State) -> dict:
@@ -110,6 +119,11 @@ def answer(state: State) -> dict:
     reply = get_llm().invoke(prompt)
     return {"answer": normalize_citations(reply.content)}
 
+def verify(state: State) -> dict:
+    results = verify_answer(state["answer"], state["documents"])
+    print(f"[verify] checked {len(results)} claims")
+    return {"verification": results}
+
 
 def build_graph():
     graph = StateGraph(State)
@@ -117,12 +131,14 @@ def build_graph():
     graph.add_node("grade", grade_documents)
     graph.add_node("rewrite", rewrite)
     graph.add_node("answer", answer)
+    graph.add_node("verify", verify)
 
     graph.add_edge(START, "retrieve")
     graph.add_edge("retrieve", "grade")
     graph.add_conditional_edges("grade", route_after_grade, {"answer": "answer", "rewrite": "rewrite"})
     graph.add_edge("rewrite", "retrieve")
-    graph.add_edge("answer", END)
+    graph.add_edge("answer", "verify")
+    graph.add_edge("verify", END)
     return graph.compile()
 
 
@@ -137,3 +153,10 @@ if __name__ == "__main__":
     for i, doc in enumerate(result["documents"], start=1):
         m = doc.metadata
         print(f"[{i}] {m['title']} | {m['section']} | page {m['page']} | {m['url']}")
+
+    checked = len(result["verification"])
+    problems = [r for r in result["verification"] if r.status != "supported"]
+    print(f"\nVerification: {checked - len(problems)} of {checked} claims supported")
+    for r in problems:
+        print(f"  [{r.status}] {r.claim.text}")
+        print(f"      {r.reason}")
