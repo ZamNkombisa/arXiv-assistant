@@ -6,7 +6,7 @@ from langchain_core.documents import Document
 from pydantic import BaseModel
 
 from .config import settings
-from .llm import get_llm
+from .llm import get_llm, short_error
 
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -90,7 +90,7 @@ def judge_claim(claim: Claim, docs: list[Document]) -> Verdict | None:
         try:
             return judge.invoke(prompt)
         except Exception as e:
-            print(f"[verify] judge failed (attempt {attempt}): {type(e).__name__}")
+            print(f"[verify] judge failed (attempt {attempt}): {short_error(e)}")
     return None
 
 
