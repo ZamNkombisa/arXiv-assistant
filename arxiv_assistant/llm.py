@@ -1,0 +1,17 @@
+from langchain_groq import ChatGroq
+
+from .config import settings
+
+
+def get_llm() -> ChatGroq:
+    """The language model used to write answers. Temperature 0 keeps answers as steady as possible."""
+    return ChatGroq(
+        model=settings.llm_model,
+        api_key=settings.groq_api_key,
+        temperature=0,
+    )
+
+
+if __name__ == "__main__":
+    reply = get_llm().invoke("Say hello in exactly five words.")
+    print(reply.content)
