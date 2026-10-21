@@ -3,10 +3,10 @@ from langchain_groq import ChatGroq
 from .config import settings
 
 
-def get_llm() -> ChatGroq:
+def get_llm(model: str | None = None) -> ChatGroq:
     """The language model used to write answers. Temperature 0 keeps answers as steady as possible."""
     return ChatGroq(
-        model=settings.llm_model,
+        model=model or settings.llm_model,
         api_key=settings.groq_api_key,
         temperature=0,
     )

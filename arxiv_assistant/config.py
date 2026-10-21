@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     groq_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
+    grader_model: str = "openai/gpt-oss-20b"
+    max_retries: int = 2
 
 
 settings = Settings()
