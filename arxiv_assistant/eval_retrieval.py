@@ -59,6 +59,12 @@ def rank_of(rows: list[dict], chunk_id: int) -> int | None:
             return position
     return None
 
+def paper_rank(rows: list[dict], arxiv_id: str) -> int | None:
+    for position, row in enumerate(rows, start=1):
+        if row["arxiv_id"] == arxiv_id:
+            return position
+    return None
+
 
 def main() -> None:
     with connect() as conn:
@@ -73,22 +79,29 @@ def main() -> None:
         rows_out = []
 
         for name, run in METHODS.items():
-            ranks, seconds = [], []
+            ranks, paper_ranks, seconds = [], [], []
             for q in gold:
                 start = time.perf_counter()
                 results = run(conn, q["question"])
                 seconds.append(time.perf_counter() - start)
                 ranks.append(rank_of(results, q["chunk_id"]))
+                paper_ranks.append(paper_rank(results, q["arxiv_id"]))
 
             n = len(ranks)
-            hit = lambda k: sum(1 for r in ranks if r is not None and r <= k) / n
+
+            def hit(rs, k):
+                return sum(1 for r in rs if r is not None and r <= k) / n
+
             mrr = sum(1 / r for r in ranks if r is not None) / n
-            rows_out.append((name, hit(1), hit(5), hit(10), mrr, 1000 * sum(seconds) / n))
+            rows_out.append(
+                (name, hit(ranks, 1), hit(ranks, 5), hit(ranks, 10), mrr,
+                 hit(paper_ranks, 5), 1000 * sum(seconds) / n)
+            )
             details[name] = {q["id"]: r for q, r in zip(gold, ranks)}
 
-    print(f"{'method':<16}{'hit@1':>8}{'hit@5':>8}{'hit@10':>8}{'MRR':>8}{'ms/query':>10}")
-    for name, h1, h5, h10, mrr, ms in rows_out:
-        print(f"{name:<16}{h1:>8.2f}{h5:>8.2f}{h10:>8.2f}{mrr:>8.3f}{ms:>10.0f}")
+    print(f"{'method':<16}{'hit@1':>8}{'hit@5':>8}{'hit@10':>8}{'MRR':>8}{'paper@5':>9}{'ms/query':>10}")
+    for name, h1, h5, h10, mrr, p5, ms in rows_out:
+        print(f"{name:<16}{h1:>8.2f}{h5:>8.2f}{h10:>8.2f}{mrr:>8.3f}{p5:>9.2f}{ms:>10.0f}")
 
     OUT.write_text(json.dumps(details, indent=2), encoding="utf-8")
     print(f"\nper-question ranks saved to {OUT}")

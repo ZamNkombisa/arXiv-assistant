@@ -31,12 +31,50 @@ def dense_search(conn, query: str, limit: int) -> list[dict]:
     return conn.execute(DENSE_SQL, (vector, vector, limit)).fetchall()
 
 
+COMMON_SHARE = 0.20  # a word in more than 5% of chunks is too common to help rank
+
+_doc_freq: dict[str, int] | None = None
+_total_chunks = 0
+
+
+def doc_freq(conn) -> tuple[dict[str, int], int]:
+    """Count how many chunks each word appears in. Computed once, then cached."""
+    global _doc_freq, _total_chunks
+    if _doc_freq is None:
+        rows = conn.execute("SELECT word, ndoc FROM ts_stat('SELECT tsv FROM chunks')").fetchall()
+        _doc_freq = {r["word"]: r["ndoc"] for r in rows}
+        _total_chunks = conn.execute("SELECT count(*) AS n FROM chunks").fetchone()["n"]
+    return _doc_freq, _total_chunks
+
+
+def keyword_terms(conn, query: str) -> list[str]:
+    """Pick the query words distinctive enough to search for. Common words only add noise."""
+    freq, total = doc_freq(conn)
+    words = [w for w in re.findall(r"\w[\w-]*", query) if w.lower() != "or"]
+
+    distinctive, everything = [], []
+    for word in words:
+        lexemes = [
+            r["lexeme"]
+            for r in conn.execute(
+                "SELECT lexeme FROM unnest(to_tsvector('english', %s))", (word,)
+            ).fetchall()
+        ]
+        counts = [freq[lexeme] for lexeme in lexemes if lexeme in freq]
+        if not counts:
+            continue
+        everything.append(word)
+        if min(counts) / total <= COMMON_SHARE:
+            distinctive.append(word)
+
+    return distinctive or everything
+
+
 def keyword_search(conn, query: str, limit: int) -> list[dict]:
-    terms = [t for t in re.findall(r"\w[\w-]*", query) if t.lower() != "or"]
+    terms = keyword_terms(conn, query)
     if not terms:
         return []
-    or_query = " or ".join(terms)
-    return conn.execute(KEYWORD_SQL, (or_query, limit)).fetchall()
+    return conn.execute(KEYWORD_SQL, (" or ".join(terms), limit)).fetchall()
 
 
 def rrf_fuse(rankings: dict[str, list[dict]], k: int = RRF_K) -> list[dict]:
