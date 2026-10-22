@@ -9,6 +9,7 @@ from .config import settings
 from .llm import get_llm, short_error
 from .retriever import ArxivRetriever
 from .verify import ClaimResult, verify_answer
+from .verify import REFUSAL_RE, ClaimResult, verify_answer
 
 
 class State(TypedDict, total=False):
@@ -83,6 +84,11 @@ DECLINE_MESSAGE = (
     "searched. I can answer questions about the machine learning and AI papers I've indexed."
 )
 
+GIVE_UP_MESSAGE = (
+    "The retrieved sources do not contain a good answer to this question, so I haven't guessed. "
+    "Try rephrasing it, or ask about a specific paper or method."
+)
+
 
 def format_sources(docs: list[Document]) -> str:
     blocks = []
@@ -155,10 +161,16 @@ def route_after_router(state: State) -> str:
 def decline(state: State) -> dict:
     return {"answer": DECLINE_MESSAGE, "documents": [], "verification": []}
 
+def give_up(state: State) -> dict:
+    print("[give_up] the grader found no relevant sources after retrying")
+    return {"answer": GIVE_UP_MESSAGE, "verification": []}
+
 
 def route_after_grade(state: State) -> str:
-    if state["relevant"] or state.get("retries", 0) >= settings.max_retries:
+    if state["relevant"]:
         return "answer"
+    if state.get("retries", 0) >= settings.max_retries:
+        return "give_up"
     return "rewrite"
 
 
@@ -178,20 +190,25 @@ def verify(state: State) -> dict:
 
 def build_graph():
     graph = StateGraph(State)
+    graph.add_node("route", route_question)
+    graph.add_node("decline", decline)
     graph.add_node("retrieve", retrieve)
     graph.add_node("grade", grade_documents)
     graph.add_node("rewrite", rewrite)
+    graph.add_node("give_up", give_up)
     graph.add_node("answer", answer)
     graph.add_node("verify", verify)
-    graph.add_node("route", route_question)
-    graph.add_node("decline", decline)
 
     graph.add_edge(START, "route")
     graph.add_conditional_edges("route", route_after_router, {"retrieve": "retrieve", "decline": "decline"})
     graph.add_edge("decline", END)
     graph.add_edge("retrieve", "grade")
-    graph.add_conditional_edges("grade", route_after_grade, {"answer": "answer", "rewrite": "rewrite"})
+    graph.add_conditional_edges(
+        "grade", route_after_grade,
+        {"answer": "answer", "rewrite": "rewrite", "give_up": "give_up"},
+    )
     graph.add_edge("rewrite", "retrieve")
+    graph.add_edge("give_up", END)
     graph.add_edge("answer", "verify")
     graph.add_edge("verify", END)
     return graph.compile()
@@ -205,7 +222,7 @@ if __name__ == "__main__":
 
     print("\n" + result["answer"])
 
-    if result["documents"]:
+    if result["documents"] and not REFUSAL_RE.search(result["answer"]):
         print("\nSources:")
         for i, doc in enumerate(result["documents"], start=1):
             m = doc.metadata

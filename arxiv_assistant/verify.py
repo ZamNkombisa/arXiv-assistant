@@ -20,12 +20,42 @@ class Claim:
     cited: list[int] = field(default_factory=list)
     inherited: bool = False
 
+LIST_LINE = re.compile(r"^\s*([-*•]|\d+[.)])\s+", re.MULTILINE)
+
+
+def split_blocks(answer: str) -> list[str]:
+    """Split an answer at blank lines, gluing incomplete blocks onto the block that follows.
+
+    A block with no citation is incomplete if it is an equation, a list, or does not end like
+    a finished sentence (a lead-in ending in a colon, say). It then shares the next block's
+    citations. A complete sentence with no citation stays on its own and gets flagged.
+    """
+    raw = [b.strip() for b in re.split(r"\n\s*\n", answer.replace("**", "").strip()) if b.strip()]
+
+    blocks: list[str] = []
+    carry: list[str] = []
+    for block in raw:
+        has_cite = bool(CITE_RE.search(block))
+        is_math = block.lstrip().startswith(("\\[", "$$"))
+        is_list = bool(LIST_LINE.match(block))
+        unfinished = not block.rstrip().endswith((".", "!", "?", "]"))
+
+        if not has_cite and (is_math or is_list or unfinished):
+            carry.append(block)
+        else:
+            blocks.append("\n".join([*carry, block]))
+            carry = []
+
+    if carry:  # trailing unfinished blocks with nothing after them
+        blocks.append("\n".join(carry))
+    return blocks
+
 
 def split_claims(answer: str) -> list[Claim]:
     """Split an answer into sentence-level claims, each with the source numbers it cites."""
     claims: list[Claim] = []
 
-    for paragraph in re.split(r"\n\s*\n", answer.replace("**", "").strip()):
+    for paragraph in split_blocks(answer):
         group: list[Claim] = []
         for sentence in SENTENCE_SPLIT.split(paragraph.strip()):
             sentence = " ".join(sentence.split())
