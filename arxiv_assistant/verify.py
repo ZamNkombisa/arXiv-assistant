@@ -6,7 +6,7 @@ from langchain_core.documents import Document
 from pydantic import BaseModel
 
 from .config import settings
-from .llm import get_llm, short_error
+from .llm import get_llm, short_error, call_with_retry
 
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -111,17 +111,16 @@ Give your verdict and a one sentence reason."""
 
 
 def judge_claim(claim: Claim, docs: list[Document]) -> Verdict | None:
-    """Ask the judge about one claim. Returns None if the judge fails twice."""
+    """Ask the judge about one claim. Returns None if it still fails after retries."""
     sources = "\n\n".join(f"[{n}] {docs[n - 1].page_content}" for n in claim.cited)
     prompt = JUDGE_PROMPT.format(claim=claim.text, sources=sources)
     judge = get_llm(settings.judge_model).with_structured_output(Verdict, method="json_schema")
 
-    for attempt in (1, 2):
-        try:
-            return judge.invoke(prompt)
-        except Exception as e:
-            print(f"[verify] judge failed (attempt {attempt}): {short_error(e)}")
-    return None
+    try:
+        return call_with_retry(lambda: judge.invoke(prompt), "verify")
+    except Exception as e:
+        print(f"[verify] judge failed: {short_error(e)}")
+        return None
 
 
 def verify_answer(answer: str, docs: list[Document]) -> list[ClaimResult]:

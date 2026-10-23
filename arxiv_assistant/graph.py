@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .llm import get_llm, short_error
+from .llm import get_llm, short_error, call_with_retry
 from .retriever import ArxivRetriever
 from .verify import ClaimResult, verify_answer
 from .verify import REFUSAL_RE, ClaimResult, verify_answer
@@ -156,11 +156,11 @@ def grade_documents(state: State) -> dict:
 
     for attempt in (1, 2):
         try:
-            result = grader.invoke(prompt)
+            result = call_with_retry(lambda: grader.invoke(prompt), "grade")
             print(f"[grade] relevant={result.relevant}")
             return {"relevant": result.relevant, "better_query": result.better_query}
         except Exception as e:
-            print(f"[grade] failed (attempt {attempt}): {short_error(e)}")
+            print(f"[grade] failed: {short_error(e)}")
 
     print("[grade] giving up, answering with what was retrieved")
     return {"relevant": True, "better_query": state["query"]}
