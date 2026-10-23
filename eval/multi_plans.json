@@ -1,0 +1,21 @@
+{
+  "m1": [
+    "What is the approach to memory for LLM agents in the Hy-Memory paper?",
+    "What is the approach to memory for LLM agents in the TEM paper?"
+  ],
+  "m2": [
+    "Which papers in the collection evaluate agents on realistic engineering or delivery tasks, and what do they measure?"
+  ],
+  "m3": [
+    "What does the Librarian Agents paper say about addressing difficulty with long inputs?",
+    "What does the long-context reasoning paper say about addressing difficulty with long inputs?"
+  ],
+  "m4": [
+    "What does FEB-30 suggest about how agent memory should be evaluated?",
+    "What does TEM suggest about how agent memory should be evaluated?"
+  ],
+  "m5": [
+    "AutoSFT: how does it use multiple agents or subagents?",
+    "HTN-Orchestrate: how does it use multiple agents or subagents?"
+  ]
+}

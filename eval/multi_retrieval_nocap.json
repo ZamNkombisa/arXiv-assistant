@@ -1,0 +1,63 @@
+[
+  {
+    "id": "m1",
+    "queries": 2,
+    "chunks": {
+      "2610.22196": 2,
+      "2610.21900": 1
+    },
+    "retrieved": 2,
+    "expected": 2,
+    "min_chunks": 1,
+    "other_papers": 2
+  },
+  {
+    "id": "m2",
+    "queries": 1,
+    "chunks": {
+      "2610.22350": 5,
+      "2610.22039": 0,
+      "2610.22344": 0
+    },
+    "retrieved": 1,
+    "expected": 3,
+    "min_chunks": 0,
+    "other_papers": 0
+  },
+  {
+    "id": "m3",
+    "queries": 2,
+    "chunks": {
+      "2610.22273": 3,
+      "2610.22067": 2
+    },
+    "retrieved": 2,
+    "expected": 2,
+    "min_chunks": 2,
+    "other_papers": 0
+  },
+  {
+    "id": "m4",
+    "queries": 2,
+    "chunks": {
+      "2610.22209": 3,
+      "2610.21900": 2
+    },
+    "retrieved": 2,
+    "expected": 2,
+    "min_chunks": 2,
+    "other_papers": 0
+  },
+  {
+    "id": "m5",
+    "queries": 2,
+    "chunks": {
+      "2610.22194": 3,
+      "2610.22195": 2
+    },
+    "retrieved": 2,
+    "expected": 2,
+    "min_chunks": 2,
+    "other_papers": 0
+  }
+]

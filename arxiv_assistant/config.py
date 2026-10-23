@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     judge_model: str = "openai/gpt-oss-120b"
     max_retries: int = 2
     use_planner: bool = True
+    max_chunks_per_paper: int = 0
 
 
 settings = Settings()

@@ -111,20 +111,28 @@ def normalize_citations(text: str) -> str:
 TOTAL_EVIDENCE = 5
 
 
-def interleave(lists: list[list[Document]], limit: int) -> list[Document]:
-    """Merge ranked lists round-robin, dropping duplicate chunks, up to `limit` documents."""
+wide_retriever = ArxivRetriever(k=15)
+
+
+def interleave(lists: list[list[Document]], limit: int, cap: int = 0) -> list[Document]:
+    """Merge ranked lists round-robin, dropping duplicate chunks and, if cap is set, a paper's extra chunks."""
     merged: list[Document] = []
     seen: set[int] = set()
+    per_paper: dict[str, int] = {}
     for rank in range(max(len(items) for items in lists)):
         for items in lists:
-            if rank < len(items):
-                doc = items[rank]
-                chunk_id = doc.metadata["chunk_id"]
-                if chunk_id not in seen:
-                    seen.add(chunk_id)
-                    merged.append(doc)
-                    if len(merged) == limit:
-                        return merged
+            if rank >= len(items):
+                continue
+            doc = items[rank]
+            chunk_id = doc.metadata["chunk_id"]
+            paper = doc.metadata["arxiv_id"]
+            if chunk_id in seen or (cap and per_paper.get(paper, 0) >= cap):
+                continue
+            seen.add(chunk_id)
+            per_paper[paper] = per_paper.get(paper, 0) + 1
+            merged.append(doc)
+            if len(merged) == limit:
+                return merged
     return merged
 
 
@@ -138,11 +146,18 @@ def plan(state: State) -> dict:
 
 def retrieve(state: State) -> dict:
     queries = state.get("queries") or [state["question"]]
+    cap = settings.max_chunks_per_paper
+    search = wide_retriever if cap else retriever
+
     results = []
     for q in queries:
         print(f"[retrieve] searching for: {q}")
-        results.append(retriever.invoke(q))
-    docs = results[0] if len(results) == 1 else interleave(results, TOTAL_EVIDENCE)
+        results.append(search.invoke(q))
+
+    if len(results) == 1 and not cap:
+        docs = results[0]
+    else:
+        docs = interleave(results, TOTAL_EVIDENCE, cap)
     return {"documents": docs, "query": " | ".join(queries)}
 
 
