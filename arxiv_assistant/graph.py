@@ -10,6 +10,7 @@ from .llm import get_llm, short_error
 from .retriever import ArxivRetriever
 from .verify import ClaimResult, verify_answer
 from .verify import REFUSAL_RE, ClaimResult, verify_answer
+from .planner import plan_question
 
 
 class State(TypedDict, total=False):
@@ -22,6 +23,7 @@ class State(TypedDict, total=False):
     retries: int
     answer: str
     verification: list[ClaimResult]
+    queries: list[str]
 
 
 class Grade(BaseModel):
@@ -106,11 +108,42 @@ def normalize_citations(text: str) -> str:
     text = CITATION_RE.sub(r"[\1]", text)
     return text.replace("\u2011", "-")
 
+TOTAL_EVIDENCE = 5
+
+
+def interleave(lists: list[list[Document]], limit: int) -> list[Document]:
+    """Merge ranked lists round-robin, dropping duplicate chunks, up to `limit` documents."""
+    merged: list[Document] = []
+    seen: set[int] = set()
+    for rank in range(max(len(items) for items in lists)):
+        for items in lists:
+            if rank < len(items):
+                doc = items[rank]
+                chunk_id = doc.metadata["chunk_id"]
+                if chunk_id not in seen:
+                    seen.add(chunk_id)
+                    merged.append(doc)
+                    if len(merged) == limit:
+                        return merged
+    return merged
+
+
+def plan(state: State) -> dict:
+    queries = plan_question(state["question"]) if settings.use_planner else [state["question"]]
+    print(f"[plan] {len(queries)} search quer{'y' if len(queries) == 1 else 'ies'}")
+    for q in queries:
+        print(f"   - {q}")
+    return {"queries": queries, "query": " | ".join(queries)}
+
 
 def retrieve(state: State) -> dict:
-    query = state.get("query") or state["question"]
-    print(f"[retrieve] searching for: {query}")
-    return {"query": query, "documents": retriever.invoke(query)}
+    queries = state.get("queries") or [state["question"]]
+    results = []
+    for q in queries:
+        print(f"[retrieve] searching for: {q}")
+        results.append(retriever.invoke(q))
+    docs = results[0] if len(results) == 1 else interleave(results, TOTAL_EVIDENCE)
+    return {"documents": docs, "query": " | ".join(queries)}
 
 
 def grade_documents(state: State) -> dict:
@@ -136,7 +169,7 @@ def grade_documents(state: State) -> dict:
 def rewrite(state: State) -> dict:
     retries = state.get("retries", 0) + 1
     print(f"[rewrite] retry {retries}: {state['better_query']}")
-    return {"query": state["better_query"], "retries": retries}
+    return {"query": state["better_query"], "queries": [state["better_query"]], "retries": retries}
 
 def route_question(state: State) -> dict:
     router = get_llm(settings.grader_model).with_structured_output(Route, method="json_schema")
@@ -155,7 +188,7 @@ def route_question(state: State) -> dict:
 
 
 def route_after_router(state: State) -> str:
-    return "retrieve" if state["in_scope"] else "decline"
+    return "plan" if state["in_scope"] else "decline"
 
 
 def decline(state: State) -> dict:
@@ -192,6 +225,7 @@ def build_graph():
     graph = StateGraph(State)
     graph.add_node("route", route_question)
     graph.add_node("decline", decline)
+    graph.add_node("plan", plan)
     graph.add_node("retrieve", retrieve)
     graph.add_node("grade", grade_documents)
     graph.add_node("rewrite", rewrite)
@@ -200,8 +234,9 @@ def build_graph():
     graph.add_node("verify", verify)
 
     graph.add_edge(START, "route")
-    graph.add_conditional_edges("route", route_after_router, {"retrieve": "retrieve", "decline": "decline"})
+    graph.add_conditional_edges("route", route_after_router, {"plan": "plan", "decline": "decline"})
     graph.add_edge("decline", END)
+    graph.add_edge("plan", "retrieve")
     graph.add_edge("retrieve", "grade")
     graph.add_conditional_edges(
         "grade", route_after_grade,

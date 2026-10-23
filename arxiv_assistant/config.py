@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     grader_model: str = "openai/gpt-oss-20b"
     judge_model: str = "openai/gpt-oss-120b"
     max_retries: int = 2
+    use_planner: bool = True
 
 
 settings = Settings()
