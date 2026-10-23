@@ -1,0 +1,5 @@
+{"id": "m1", "question": "How do the Hy-Memory and TEM papers each approach memory for LLM agents, and how do they differ?", "expected_papers": ["2610.22196", "2610.21900"]}
+{"id": "m2", "question": "Which papers in the collection evaluate agents on realistic engineering or delivery tasks, and what do they measure?", "expected_papers": ["2610.22350", "2610.22039", "2610.22344"]}
+{"id": "m3", "question": "How do the Librarian Agents paper and the long-context reasoning paper each address difficulty with long inputs?", "expected_papers": ["2610.22273", "2610.22067"]}
+{"id": "m4", "question": "What do FEB-30 and TEM suggest about how agent memory should be evaluated?", "expected_papers": ["2610.22209", "2610.21900"]}
+{"id": "m5", "question": "How do AutoSFT and HTN-Orchestrate each use multiple agents or subagents?", "expected_papers": ["2610.22194", "2610.22195"]}
