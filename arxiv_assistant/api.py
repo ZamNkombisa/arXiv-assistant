@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .graph import build_graph
 from .llm import short_error
+from .verify import split_blocks
 
 _state: dict = {}
 
@@ -49,6 +50,12 @@ class ClaimCheck(BaseModel):
     cited: list[int]
 
 
+class AnswerBlock(BaseModel):
+    markdown: str
+    status: str
+    notes: list[str]
+
+
 class AskResponse(BaseModel):
     answer: str
     in_scope: bool
@@ -56,6 +63,22 @@ class AskResponse(BaseModel):
     retries: int
     sources: list[Source]
     claims: list[ClaimCheck]
+    blocks: list[AnswerBlock]
+
+
+WORST_FIRST = ["unsupported", "invalid_citation", "uncited", "unverified", "partially_supported", "supported"]
+
+
+def build_blocks(answer: str, results: list) -> list[AnswerBlock]:
+    """Cut the answer into blocks and give each one the worst verdict among its claims."""
+    blocks = []
+    for i, markdown in enumerate(split_blocks(answer)):
+        mine = [r for r in results if r.claim.block == i]
+        present = {r.status for r in mine}
+        status = next((s for s in WORST_FIRST if s in present), "none")
+        notes = [r.reason for r in mine if r.status != "supported"]
+        blocks.append(AnswerBlock(markdown=markdown, status=status, notes=notes[:2]))
+    return blocks
 
 
 def build_response(result: dict) -> AskResponse:
@@ -70,9 +93,10 @@ def build_response(result: dict) -> AskResponse:
         )
         for i, d in enumerate(result.get("documents", []), start=1)
     ]
+    results = result.get("verification", [])
     claims = [
         ClaimCheck(text=r.claim.text, status=r.status, reason=r.reason, cited=r.claim.cited)
-        for r in result.get("verification", [])
+        for r in results
     ]
     return AskResponse(
         answer=result["answer"],
@@ -81,6 +105,7 @@ def build_response(result: dict) -> AskResponse:
         retries=result.get("retries", 0),
         sources=sources,
         claims=claims,
+        blocks=build_blocks(result["answer"], results),
     )
 
 

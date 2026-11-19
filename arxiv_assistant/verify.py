@@ -19,6 +19,7 @@ class Claim:
     text: str
     cited: list[int] = field(default_factory=list)
     inherited: bool = False
+    block: int = 0
 
 LIST_LINE = re.compile(r"^\s*([-*•]|\d+[.)])\s+", re.MULTILINE)
 
@@ -30,24 +31,25 @@ def split_blocks(answer: str) -> list[str]:
     a finished sentence (a lead-in ending in a colon, say). It then shares the next block's
     citations. A complete sentence with no citation stays on its own and gets flagged.
     """
-    raw = [b.strip() for b in re.split(r"\n\s*\n", answer.replace("**", "").strip()) if b.strip()]
+    raw = [b.strip() for b in re.split(r"\n\s*\n", answer.strip()) if b.strip()]
 
     blocks: list[str] = []
     carry: list[str] = []
     for block in raw:
-        has_cite = bool(CITE_RE.search(block))
-        is_math = block.lstrip().startswith(("\\[", "$$"))
-        is_list = bool(LIST_LINE.match(block))
-        unfinished = not block.rstrip().endswith((".", "!", "?", "]"))
+        plain = block.replace("**", "")
+        has_cite = bool(CITE_RE.search(plain))
+        is_math = plain.lstrip().startswith(("\\[", "$$"))
+        is_list = bool(LIST_LINE.match(plain))
+        unfinished = not plain.rstrip().endswith((".", "!", "?", "]"))
 
         if not has_cite and (is_math or is_list or unfinished):
             carry.append(block)
         else:
-            blocks.append("\n".join([*carry, block]))
+            blocks.append("\n\n".join([*carry, block]))
             carry = []
 
     if carry:  # trailing unfinished blocks with nothing after them
-        blocks.append("\n".join(carry))
+        blocks.append("\n\n".join(carry))
     return blocks
 
 
@@ -55,16 +57,16 @@ def split_claims(answer: str) -> list[Claim]:
     """Split an answer into sentence-level claims, each with the source numbers it cites."""
     claims: list[Claim] = []
 
-    for paragraph in split_blocks(answer):
+    for block_index, paragraph in enumerate(split_blocks(answer)):
         group: list[Claim] = []
-        for sentence in SENTENCE_SPLIT.split(paragraph.strip()):
+        for sentence in SENTENCE_SPLIT.split(paragraph.replace("**", "").strip()):
             sentence = " ".join(sentence.split())
             if not sentence:
                 continue
             cited = sorted({int(n) for n in CITE_RE.findall(sentence)})
             text = CITE_RE.sub("", sentence)
             text = re.sub(r"\s+([.,;:])", r"\1", text).strip()
-            group.append(Claim(index=0, text=text, cited=cited))
+            group.append(Claim(index=0, text=text, cited=cited, block=block_index))
 
         pending: list[int] = []
         for claim in reversed(group):
