@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
@@ -254,13 +255,13 @@ export default function Home() {
             {!loading && !result && (
         <div className="mx-auto mt-6 max-w-3xl text-center">
           <p className="font-sans text-sm text-muted">Not sure what to ask? Try one of these.</p>
-          <ul className="mt-3 flex flex-col items-center gap-2">
+          <ul className="mx-auto mt-3 flex max-w-xl flex-col gap-2">
             {EXAMPLES.map((q) => (
               <li key={q}>
                 <button
                   type="button"
                   onClick={() => run(q)}
-                  className="rounded-sm border border-rule px-3 py-2 text-left font-serif text-base hover:border-ink"
+                  className="w-full rounded-sm border border-rule px-3 py-2 text-left font-serif text-base hover:border-ink"
                 >
                   {q}
                 </button>
@@ -273,6 +274,12 @@ export default function Home() {
       <p className="mx-auto mt-6 max-w-[62ch] text-center font-sans text-sm leading-6 text-muted">
         The collection is 50 papers from cs.IR and cs.CL, submitted in October 2026. If the papers do not cover a
         topic, the answer says so.
+      </p>
+
+      <p className="mx-auto mt-2 max-w-[62ch] text-center font-sans text-sm">
+        <Link href="/how-it-works" className="underline underline-offset-2">
+          How it works, and how well it works
+        </Link>
       </p>
 
       <div aria-live="polite" className="mx-auto mt-8 max-w-3xl font-sans text-sm leading-6">
