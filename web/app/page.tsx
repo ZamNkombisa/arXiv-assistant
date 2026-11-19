@@ -19,6 +19,13 @@ type Result = {
 };
 type Step = { node: string; detail: string };
 
+// Questions known to work on the current collection. They give a new visitor somewhere to start.
+const EXAMPLES = [
+  "What does the FDE-Gym score penalise?",
+  "How do AutoSFT and HTN-Orchestrate each use multiple agents or subagents?",
+  "Which benchmark is presented as the inaugural tool for intrinsic assessment of agent memory systems?",
+];
+
 // What each workflow step is called for the reader.
 const STEP_LABEL: Record<string, string> = {
   route: "Checking the question",
@@ -167,8 +174,13 @@ export default function Home() {
 
   const components = useMemo(() => makeComponents(active, select), [active]);
 
-  async function ask(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
+    run(question);
+  }
+
+  async function run(q: string) {
+    setQuestion(q);
     setResult(null);
     setSteps([]);
     setActive(null);
@@ -179,7 +191,7 @@ export default function Home() {
       const response = await fetch(`${API}/ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question: q }),
       });
       if (!response.ok || !response.body) {
         setError(
@@ -222,7 +234,7 @@ export default function Home() {
         </p>
       </header>
 
-      <form onSubmit={ask} className="mx-auto mt-14 flex max-w-3xl gap-3">
+      <form onSubmit={submit} className="mx-auto mt-14 flex max-w-3xl gap-3">
         <input
           className="flex-1 rounded-sm border border-rule bg-white px-4 py-3 text-ink placeholder:text-muted"
           value={question}
@@ -238,6 +250,30 @@ export default function Home() {
           {loading ? "Asking" : "Ask"}
         </button>
       </form>
+
+            {!loading && !result && (
+        <div className="mx-auto mt-6 max-w-3xl text-center">
+          <p className="font-sans text-sm text-muted">Not sure what to ask? Try one of these.</p>
+          <ul className="mt-3 flex flex-col items-center gap-2">
+            {EXAMPLES.map((q) => (
+              <li key={q}>
+                <button
+                  type="button"
+                  onClick={() => run(q)}
+                  className="rounded-sm border border-rule px-3 py-2 text-left font-serif text-base hover:border-ink"
+                >
+                  {q}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <p className="mx-auto mt-6 max-w-[62ch] text-center font-sans text-sm leading-6 text-muted">
+        The collection is 50 papers from cs.IR and cs.CL, submitted in October 2026. If the papers do not cover a
+        topic, the answer says so.
+      </p>
 
       <div aria-live="polite" className="mx-auto mt-8 max-w-3xl font-sans text-sm leading-6">
         {loading && (
