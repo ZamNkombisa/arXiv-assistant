@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .graph import build_graph
 from .llm import short_error
-from .verify import split_blocks
+from .verify import REFUSAL_RE, split_blocks
 
 _state: dict = {}
 
@@ -93,6 +93,8 @@ def build_response(result: dict) -> AskResponse:
         )
         for i, d in enumerate(result.get("documents", []), start=1)
     ]
+    if REFUSAL_RE.search(result["answer"]):
+        sources = []
     results = result.get("verification", [])
     claims = [
         ClaimCheck(text=r.claim.text, status=r.status, reason=r.reason, cited=r.claim.cited)
