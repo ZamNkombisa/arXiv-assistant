@@ -189,6 +189,100 @@ export default function HowItWorks() {
           the numbers did not change in any way I would call real.
         </p>
       </section>
+            <section className="mt-16">
+        <h2 className="font-serif text-2xl font-semibold">How whole answers held up</h2>
+        <p className="mt-6 max-w-[62ch] font-serif text-lg leading-8">
+          I ran the same 30 questions, plus five obviously off-topic ones, through the whole system and checked the
+          results. These figures were measured before I cleaned the PDF text. I re-measured the search alone
+          afterwards and it did not change in any real way, so I did not repeat the full run, which would have used a
+          day of free model allowance.
+        </p>
+        <DataTable
+          caption="Results for the whole system on 31 questions about the papers and 5 off-topic ones."
+          head={["Measure", "Result"]}
+          rows={[
+            ["Real questions wrongly declined", "0 of 31"],
+            ["Off-topic questions declined", "5 of 5"],
+            ["Right passage among the final five", "27 of 31"],
+            ["Right paper among the final five", "31 of 31"],
+            ["Questions that needed a new search", "1 of 31"],
+            ["Real questions refused", "1 of 31"],
+            ["Answers that cite the right paper", "30 of 30"],
+            ["Claims supported by their cited passage", "35 of 37"],
+            ["Answers with every claim supported", "29 of 30"],
+            ["Answers judged correct against the source passage", "29 of 31"],
+          ]}
+        />
+        <p className="mt-6 max-w-[62ch] font-serif text-lg leading-8">
+          The two answers judged incorrect were not language-model mistakes. One was an honest refusal, because the
+          source passage was a garbled figure caption the search could not use. The other was a correct answer that
+          the judge marked wrong, because the PDF had lost the fraction bar in an equation. I read eight of the
+          judge's verdicts myself and agreed with seven.
+        </p>
+        <p className="mt-4 max-w-[62ch] font-serif text-lg leading-8">
+          All of these questions ask about one passage, which is the easiest kind. They say little about open
+          questions, questions that need several papers, or questions the papers cannot answer.
+        </p>
+
+        <h3 className="mt-10 font-sans text-lg font-medium">Questions that need several papers</h3>
+        <DataTable
+          caption="Five questions that each name two or three papers, with and without the planner."
+          head={["Measure", "One search", "With planner"]}
+          rows={[
+            ["Expected papers found", "6 of 11", "9 of 11"],
+            ["Expected papers cited in the answer", "3 of 11", "9 of 11"],
+            ["Questions where every paper got 2 or more passages", "0 of 5", "3 of 5"],
+            ["Questions refused", "3", "0"],
+          ]}
+        />
+        <p className="mt-6 max-w-[62ch] font-serif text-lg leading-8">
+          Without the planner, one paper took all five passages in four of the five questions, and the retries kept
+          narrowing the search to a single paper, so three questions ended in a refusal. The planner fixes the questions
+          that name their papers. It does not help an open question such as "which papers evaluate agents on delivery
+          tasks". A cap on passages per paper found all 11 expected papers instead of 9, but cost one question on the
+          single-topic set, so it ships switched off. I wrote these five questions after seeing the first run fail, so
+          they show that the mechanism works and nothing more.
+        </p>
+      </section>
+
+      <section className="mt-16">
+        <h2 className="font-serif text-2xl font-semibold">Where it falls short</h2>
+        <ul className="mt-6 max-w-[62ch] list-disc space-y-4 pl-6 font-serif text-lg leading-8 marker:text-muted">
+          <li>
+            The test is small. There are 50 papers and 30 questions, so one question moves a figure by about three
+            points. The questions were written from the passages the search retrieves from, which flatters exact-word
+            search.
+          </li>
+          <li>
+            A claim is checked against the passage it cites, not against the truth. A paper can be wrong, and a true
+            statement with the wrong citation is flagged.
+          </li>
+          <li>
+            The judge is inconsistent. The same claim passed once and was flagged once, and I measured its agreement
+            with me on only eight cases.
+          </li>
+          <li>
+            PDF text is the weakest link. Words get glued together, equations and tables are flattened, and figure
+            captions come out garbled. Everything after the reference list is dropped, including appendices.
+          </li>
+          <li>
+            The question checker and the search planner use small models whose structured output fails now and then.
+            When it does, they fall back to simpler behaviour instead of stopping.
+          </li>
+          <li>
+            It cannot tell a paper in the collection from a paper that one of them mentions. A question about "which
+            papers" can be answered with works cited inside a single paper.
+          </li>
+          <li>
+            It is slow. A question takes 15 to 50 seconds, and the first one after a start takes minutes while the
+            search models download. Rereading candidates on a laptop processor is the largest single cost.
+          </li>
+          <li>
+            It runs on free model allowances, and my own test runs hit the daily limit more than once. For that
+            reason there is no public demo. It runs locally.
+          </li>
+        </ul>
+      </section>
     </main>
   );
 }
