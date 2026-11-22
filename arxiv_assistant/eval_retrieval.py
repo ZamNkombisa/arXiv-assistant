@@ -71,7 +71,6 @@ def main() -> None:
         gold = load_gold(conn)
         print(f"evaluating {len(gold)} questions\n")
 
-        # Warm-up: the first call loads the models, which would distort the timings.
         for run in METHODS.values():
             run(conn, gold[0]["question"])
 

@@ -14,18 +14,15 @@ STOP_HEADINGS = {"references", "bibliography"}
 NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+[A-Z][^\n]{1,90}$")
 NUMBER_PREFIX = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
-# arXiv prints a stamp like "arXiv:2610.22300v1 [cs.LG] 15 Oct 2026" down the side of page one.
 STAMP_RE = re.compile(
     r"arXiv:\s?\d{4}\.\d{4,5}v\d+(?:\s*\[[A-Za-z.\-]+\])?(?:\s+\d{1,2}\s+[A-Z][a-z]{2}\s+\d{4})?"
 )
 CATEGORY_TAG_RE = re.compile(r"\[(?:cs|stat|math|eess|q-bio|q-fin|physics|econ)\.[A-Za-z\-]+\]")
 
-# Words that show up in sentences but almost never in a heading.
 SENTENCE_WORDS = {
     "is", "are", "was", "were", "we", "our", "that", "which", "these", "those",
     "this", "can", "will", "has", "have", "been", "be", "not",
 }
-# A heading never ends on one of these, a wrapped sentence often does.
 TRAILING_WORDS = {
     "and", "or", "of", "the", "to", "with", "that", "for", "in", "a", "an", "is",
     "are", "as", "by", "on", "at", "from", "which", "when", "where", "but",
@@ -44,7 +41,7 @@ ABBREVIATIONS = re.compile(r"\b(?:vs|e\.g|i\.e|etc)\.", re.IGNORECASE)
 class Section:
     title: str
     page: int
-    lines: list[tuple[int, str]] = field(default_factory=list)  # (page, text)
+    lines: list[tuple[int, str]] = field(default_factory=list)
 
 
 def extract_pages(pdf_path: str) -> list[str]:

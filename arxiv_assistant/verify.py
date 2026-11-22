@@ -48,7 +48,7 @@ def split_blocks(answer: str) -> list[str]:
             blocks.append("\n\n".join([*carry, block]))
             carry = []
 
-    if carry:  # trailing unfinished blocks with nothing after them
+    if carry:
         blocks.append("\n\n".join(carry))
     return blocks
 
@@ -91,7 +91,7 @@ class Verdict(BaseModel):
 @dataclass
 class ClaimResult:
     claim: Claim
-    status: str  # supported, partially_supported, unsupported, uncited, invalid_citation
+    status: str
     reason: str
 
 

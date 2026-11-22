@@ -21,7 +21,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="arxiv-assistant", lifespan=lifespan)
 
-# The Next.js dev server runs on port 3000, so the browser needs permission to call this API.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],

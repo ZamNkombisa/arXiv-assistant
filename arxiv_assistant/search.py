@@ -31,7 +31,7 @@ def dense_search(conn, query: str, limit: int) -> list[dict]:
     return conn.execute(DENSE_SQL, (vector, vector, limit)).fetchall()
 
 
-COMMON_SHARE = 0.20  # a word in more than 5% of chunks is too common to help rank
+COMMON_SHARE = 0.20
 
 _doc_freq: dict[str, int] | None = None
 _total_chunks = 0

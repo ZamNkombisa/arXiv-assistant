@@ -8,8 +8,8 @@ from .db import connect
 
 GOLD = Path("eval/gold.jsonl")
 BACKUP = Path("eval/gold_before_cleanup.jsonl")
-OK = 0.6     # most of the old passage is inside the new chunk
-CHECK = 0.3  # partly there, probably split across two chunks
+OK = 0.6
+CHECK = 0.3
 
 
 def shingles(text: str, n: int = 3) -> set[tuple[str, ...]]:

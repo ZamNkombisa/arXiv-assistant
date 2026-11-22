@@ -20,14 +20,12 @@ type Result = {
 };
 type Step = { node: string; detail: string };
 
-// Questions known to work on the current collection. They give a new visitor somewhere to start.
 const EXAMPLES = [
   "What does the FDE-Gym score penalise?",
   "How do AutoSFT and HTN-Orchestrate each use multiple agents or subagents?",
   "Which benchmark is presented as the inaugural tool for intrinsic assessment of agent memory systems?",
 ];
 
-// What each workflow step is called for the reader.
 const STEP_LABEL: Record<string, string> = {
   route: "Checking the question",
   plan: "Planning the search",
@@ -40,8 +38,6 @@ const STEP_LABEL: Record<string, string> = {
   give_up: "No good answer found",
 };
 
-// The line beside a paragraph says what the verifier found. Colour is never the only signal:
-// anything that is not fully supported also gets a sentence of text underneath.
 const RULE: Record<string, string> = {
   supported: "border-verified",
   partially_supported: "border-flag border-dashed",
@@ -60,8 +56,6 @@ const LABEL: Record<string, string> = {
   unverified: "This could not be checked.",
 };
 
-// fetch is used instead of EventSource because EventSource can only send GET requests,
-// and the question should travel in a POST body, not in the URL.
 async function* readEvents(response: Response) {
   const reader = response.body!.getReader();
   const decoder = new TextDecoder();
@@ -71,7 +65,7 @@ async function* readEvents(response: Response) {
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const messages = buffer.split(/\r?\n\r?\n/);
-    buffer = messages.pop() ?? ""; // the last piece may be half a message, keep it for the next read
+    buffer = messages.pop() ?? "";
     for (const message of messages) {
       const event = /^event: (.*)$/m.exec(message)?.[1];
       const data = /^data: (.*)$/m.exec(message)?.[1];
@@ -103,7 +97,6 @@ function StepList({ steps }: { steps: Step[] }) {
   );
 }
 
-// Turn "[4]" into a Markdown link to "#source-4", but only when source 4 exists.
 function linkCitations(text: string, count: number): string {
   return text.replace(/\[(\d+)\]/g, (match, n) => {
     const i = Number(n);
@@ -111,8 +104,6 @@ function linkCitations(text: string, count: number): string {
   });
 }
 
-// Tailwind removes the browser's default styling, so each element is styled here.
-// The citation marker needs to know which source is active, so this is a function, not a constant.
 function makeComponents(active: number | null, select: (n: number) => void): Components {
   return {
     p: ({ children }) => <p className="mt-5 first:mt-0">{children}</p>,
@@ -134,7 +125,6 @@ function makeComponents(active: number | null, select: (n: number) => void): Com
       <th className="border-b border-rule px-2 py-2 text-left align-bottom font-semibold">{children}</th>
     ),
     td: ({ children }) => <td className="border-b border-rule px-2 py-2 align-top">{children}</td>,
-    // Only our own citation links become links. Any other link the model writes is shown as plain text.
     a: ({ href, children }) => {
       if (!href?.startsWith("#source-")) return <>{children}</>;
       const n = Number(href.replace("#source-", ""));
@@ -169,7 +159,6 @@ export default function Home() {
 
   function select(n: number) {
     setActive(n);
-    // "nearest" scrolls the margin column (or the page, on a phone) only as far as needed
     requestAnimationFrame(() => document.getElementById(`source-${n}`)?.scrollIntoView({ block: "nearest" }));
   }
 
