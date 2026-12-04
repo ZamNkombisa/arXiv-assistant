@@ -4,6 +4,8 @@ A research assistant for recent arXiv papers. You ask a question, it searches th
 
 This is a portfolio project, and it is small on purpose: 50 papers from `cs.IR` and `cs.CL`, submitted in October 2026, split into about 2,400 passages. I built it to learn LangChain and LangGraph and to find out where a retrieval system actually breaks. A large part of this README is therefore about measurement and limitations, not features. Everything below was run on the real data. Nothing here has been tested at the scale I first planned (tens of thousands of papers), and there is no public demo, for a reason explained at the end.
 
+[Watch a 2 minute demo](https://drive.google.com/file/d/1lqX-S7qaeY_8QtcmtFqob4aQrmxDQspC/view?usp=sharing)
+
 ## What it does
 
 ```
